@@ -482,6 +482,8 @@ cdf_helper <- function(x,qts=c(0.001,0.005,0.01,0.05,0.1),alpha=0.05) {
 \providecommand{\Vmax}{\Vfunc{+}}
 \providecommand{\tncdf}[5]{\funcit{F}{{#1};{#2},{#3},{#4},{#5}}}
 \providecommand{\makerho}[3][{\vone}]{{#2}\wrapParens{\ogram{#1}} + {#3}\,\eye}
+% scale of the all-ones direction under the inverse root of the equicorrelation matrix
+\providecommand{\eqscl}{c}
 \providecommand{\pmone}[1][{}]{\vectUL{w}{}{#1}}
 \providecommand{\posp}[1]{\mathUL{{#1}}{}{+}}
 \providecommand{\pospsq}[1]{\mathUL{{#1}}{2}{+}}
@@ -521,8 +523,8 @@ We find a multivariate analogue of the commonly used
 approximate standard error of the \txtSR to use in this conditional estimation procedure.
 We also consider several alternative procedures, including
 the simple Bonferroni correction for multiple
-hypothesis testing, which we fix for the case of positive common
-correlation among assets, 
+hypothesis testing, together with a correction for positive common
+correlation among assets under the null of equal \txtSNRs,
 the chi-bar-square test against one-sided alternatives,
 Follman's test, 
 and Hansen's asymptotic adjustments.  \cite{nla.cat-vn3800977,10.2307/2291680,Hansen2003Asymptotic}
@@ -1201,18 +1203,38 @@ as rescaled non-central \tstat{} random variables.
 So to test the null hypothesis
 \begin{equation}
 \label{hyp:eq_test}
-\Hyp[0] : \forall_i \psnr[i]=c\quad\mbox{versus}\quad \Hyp[1] :  \exists_i \psnr[i] > c,
+\Hyp[0] : \forall_i \psnr[i]=\psnr[0]\quad\mbox{versus}\quad \Hyp[1] :  \exists_i \psnr[i] > \psnr[0],
 \end{equation}
 compute the \txtSRs, \svsr, then
 reject at the $\typeI$ level when
-$\sqrt{\ssiz} \max_i \svsr[i]$ exceeds $\nctqnt{1-\typeI/\nstrat}{\sqrt{\ssiz} c}{\ssiz-1}$,
+$\sqrt{\ssiz} \max_i \svsr[i]$ exceeds $\nctqnt{1-\typeI/\nstrat}{\sqrt{\ssiz} \psnr[0]}{\ssiz-1}$,
 the $1-\typeI/\nstrat$ quantile of the 
 non-central \tstat-distribution with $\ssiz - 1$
-degrees of freedom and non-centrality parameter $\sqrt{\ssiz} c$.
+degrees of freedom and non-centrality parameter $\sqrt{\ssiz} \psnr[0]$.
 
-This simple test does does not maintain nominal type I rate in the face of
+Note that the null tested here is \emph{not} the traditional one-sided null which is of
+interest to the practicing quant, namely
+\begin{equation}
+\label{hyp:ineq_test}
+\Hyp[0,s] : \forall_i \psnr[i] \le \psnr[0].
+\end{equation}
+The uncorrected Bonferroni test is valid for both: it rejects when $\max_i \ssr[i]$ is large,
+so its rejection rate is nondecreasing in each \psnr[i].
+The corrections for correlation we introduce below, however, are not valid for both:
+for $\rho > 0$ they have negative weight on the average \txtSR, and so may reject
+at well above the nominal rate when some $\psnr[i] < \psnr[0]$,
+even though none exceeds \psnr[0].
+We have confirmed this for the corrected Bonferroni test of \eqnref{fix_bonf_z}.
+The chi-bar-square, Follman and Hansen tests built on the transformed \txtSRs of
+\eqnref{xi_transform} share the same structure, and will likely not deliver the nominal type I rate under the null $\Hyp[0,s]$
+of (\ref{hyp:ineq_test}).
+A rejection by these tests is evidence against equality, not evidence that some $\psnr[i] > \psnr[0]$.
+Another way of putting this is that the usual least favorable configuration argument will not apply to these tests.
+%Our simulations with correlated returns are all performed under the null of equality, so they do not exhibit this problem.
+
+This simple test is conservative, rejecting at below the nominal type I rate, in the presence of 
 correlated assets. This can be demonstrated empirically, as we do in the sequel. 
-One can get also get a theoretical hint of why this holds by considering 
+One can also get a theoretical hint of why this holds by considering 
 the normal approximation of \svsr given in \eqnref{apx_srdist_gaussian},
 then appealing to Slepian's Lemma.
 Slepian's Lemma establishes that for a normally distributed Gaussian vector
@@ -1258,10 +1280,10 @@ As a consequence, if $i$ is the maximal element of $\wrapParens{\svsr - \pvsnr[0
 then $i$ is the maximal element of $\vect{z}$.  Let us assume, again, that by
 convention we have reordered the elements such that the first element of
 \svsr is the maximum. Then to test the null hypothesis
-$\forall_i \psnr[i]=c$, compute
+$\forall_i \psnr[i]=\psnr[0]$, compute
 \begin{equation}
-  z_1 = \frac{\sqrt{\ssiz}\ssr[1]}{\sqrt{1-\rho}} + 
-  \wrapParens{\oneby{\sqrt{1-\rho+\nstrat\rho}} - \oneby{\sqrt{1-\rho}}} \sqrt{\ssiz}\wrapParens{\frac{\tr{\vone}\svsr}{\nstrat} - c},
+  z_1 = \frac{\sqrt{\ssiz}\wrapParens{\ssr[1] - \psnr[0]}}{\sqrt{1-\rho}} + 
+  \wrapParens{\oneby{\sqrt{1-\rho+\nstrat\rho}} - \oneby{\sqrt{1-\rho}}} \sqrt{\ssiz}\wrapParens{\frac{\tr{\vone}\svsr}{\nstrat} - \psnr[0]},
   \label{eqn:fix_bonf_z}
 \end{equation}
 and reject the null hypothesis when $z_1$ is bigger than 
@@ -1361,11 +1383,13 @@ By Slepian's lemma, $\Pr{\max_i \xxs[i] \ge t} \le \Pr{\max_i \yys[i] \ge t}.$
 Then assume the correlation of returns is \RMAT, 
 where $\RMAT[i,j] \ge \rho$ for $i\ne j$ for some $\rho \ge 0$;
 to test the null hypothesis
-$\forall_i \psnr[i]=c$, compute $z_1$ as in \eqnref{fix_bonf_z},
+$\forall_i \psnr[i]=\psnr[0]$, compute $z_1$ as in \eqnref{fix_bonf_z},
 plugging in $\rho$, 
 and reject the null hypothesis when $z_1$ is bigger than 
 $\qnorm{1-\typeI/\nstrat},$ the $1-\typeI/\nstrat$ quantile of the normal distribution.
-This procedure has (approximate) type I rate \emph{no greater} than $\typeI$.
+This argument is heuristic: Slepian's lemma bounds the \emph{maximum} of a Gaussian vector,
+but $z_1$ also depends on the average \txtSR, so we have not established that this
+procedure has type I rate at most $\typeI$, even under the null of equality.
 
 
 %UNFOLD
@@ -1378,10 +1402,10 @@ normal approximation of
 use well known techniques in testing of a multivariate normal
 against a one-sided alternative.  \cite{nla.cat-vn3800977,vock2007}
 That is, the usual multivariate procedure to test the null hypothesis 
-$\Hyp[0] : \forall_i \psnr[i]=c$ under a normal approximation
+$\Hyp[0] : \forall_i \psnr[i]=\psnr[0]$ under a normal approximation
 would be via Hotelling's $T^2$ test.  \cite{anderson2003introduction,press2012applied}
 However we are not interested in the case where some of
-the $\psnr[i]$ are less than $c$.
+the $\psnr[i]$ are less than \psnr[0].
 %One-sided multivariate tests were designed for this task.
 %They may not scale well to the case of large \nstrat, except perhaps
 %under simple models for correlation.
@@ -1409,27 +1433,27 @@ $\ptvsnr = \ichol{\RMAT}\pvsnr$, the normal approximation can be rewritten as
 The inverse square root of \RMAT, given in \eqnref{simple_RMAT_ichol}, is order-preserving.
 Moreover, 
 \begin{equation*}
-  \ichol{\RMAT} \vone = c\vone,
+  \ichol{\RMAT} \vone = \eqscl\vone,
 \end{equation*}
-for $c=\wrapParens{1+\wrapParens{\nstrat-1}\rho}^{-\halff} > 0$.
+for $\eqscl=\wrapParens{1+\wrapParens{\nstrat-1}\rho}^{-\halff} > 0$.
 From the order-preserving nature of \ichol{\RMAT}, the null and alternative hypotheses can be expressed
 as 
 \begin{equation*}
-\Hyp[0] : \forall_i \ptsnr[i]=c \psnr[0]\quad\mbox{versus}\quad \Hyp[1] :  
-\forall_i \ptsnr[i]\ge c \psnr[0]\,\,\mbox{and}\,\, \exists_j \ptsnr[j] > c \psnr[0].
+\Hyp[0] : \forall_i \ptsnr[i]=\eqscl \psnr[0]\quad\mbox{versus}\quad \Hyp[1] :  
+\forall_i \ptsnr[i]\ge \eqscl \psnr[0]\,\,\mbox{and}\,\, \exists_j \ptsnr[j] > \eqscl \psnr[0].
 \end{equation*}
 
 We can then appeal to the simple chi-bar-square test.  \cite{nla.cat-vn3800977,wolak1987exact}
 First transform the vector of \txtSRs to \stvsr via 
 \begin{equation}
   \label{eqn:xi_transform}
-\stvsr=\ichol{\RMAT}\svsr= c\ssravg\vone + \wrapParens{1-\rho}^{-\halff}\wrapParens{\svsr - \ssravg \vone},
+\stvsr=\ichol{\RMAT}\svsr= \eqscl\ssravg\vone + \wrapParens{1-\rho}^{-\halff}\wrapParens{\svsr - \ssravg \vone},
 \end{equation}
 where $\ssravg$ is the average of the sample \txtSRs.
 Then compute
 \begin{equation}
   \label{eqn:chibstat}
-  \bar{x}^2 = \ssiz \sum_i \pospsq{\wrapParens{\stsr[i] - c \psnr[0]}},
+  \bar{x}^2 = \ssiz \sum_i \pospsq{\wrapParens{\stsr[i] - \eqscl \psnr[0]}},
 \end{equation}
 where $\posp{y}$ is the positive part of $y$, \ie $\posp{y}=y$ if $y > 0$ and zero otherwise.
 Then compute the CDF of the corresponding chi-bar-square distribution as
@@ -1455,7 +1479,7 @@ We note that under this setup it is also easy to use Follman's test, which is a 
 increased power against one-sided alternatives. \cite{10.2307/2291680}
 Here we would compute
 $$
-g^2 = \ssiz \nstrat c^2 \wrapParens{\ssravg - \psnr[0]}^2 + \frac{\ssiz}{1-\rho}\sum_i \wrapParens{\ssr[i]-\ssravg}^2,
+g^2 = \ssiz \nstrat \eqscl^2 \wrapParens{\ssravg - \psnr[0]}^2 + \frac{\ssiz}{1-\rho}\sum_i \wrapParens{\ssr[i]-\ssravg}^2,
 $$
 and reject at the \typeI level if both $1-\chisqcdf{g^2}{\nstrat} \le 2 \typeI$ and $\ssravg > \psnr[0]$.
 %UNFOLD
@@ -1467,19 +1491,20 @@ of irrelevant alternatives.
 That is, instead of testing under the null of equality, (\ref{hyp:eq_test}) above,
 we should test the following
 \begin{equation*}
-\Hyp[0] : \forall_i \psnr[i] \le c\quad\mbox{versus}\quad \Hyp[1] :  \exists_i \psnr[i] > c.
+\Hyp[0] : \forall_i \psnr[i] \le \psnr[0]\quad\mbox{versus}\quad \Hyp[1] :  \exists_i \psnr[i] > \psnr[0].
 \end{equation*}
 Testing such a composite null hypothesis is typically via a \emph{non-similar} test,
 \ie one which has a type I rate no greater than the nominal rate for all \pvsnr in the null, 
 and which achieves that nominal rate for some \pvsnr under the null. 
 Such tests achieve the nominal rate under the \emph{least favorable configuration} (LFC),
-which in our case is the null of equality, or the problem of (\ref{hyp:eq_test}). \cite{nla.cat-vn3800977}
+which for the uncorrected Bonferroni test is the null of equality, (\ref{hyp:eq_test}),
+but not for the corrections for correlation. \cite{nla.cat-vn3800977}
 
 Hansen describes a procedure which avoids this problem. 
 The idea is elegant, and ultimately simple to implement.  \cite{Hansen2003Asymptotic,Hansen:2005}
 In the terms of the problem we consider, it amounts to assuming that the null takes the form
 \begin{equation*}
-  \Hyp[0] : \forall_i\,\psnr[i] \le c\mbox{ and }\abs{\psnr[i]-\ssr[i]} \le g_{\ssiz}\quad\mbox{versus}\quad \Hyp[1] :  \exists_i \psnr[i] > c,
+  \Hyp[0] : \forall_i\,\psnr[i] \le \psnr[0]\mbox{ and }\abs{\psnr[i]-\ssr[i]} \le g_{\ssiz}\quad\mbox{versus}\quad \Hyp[1] :  \exists_i \psnr[i] > \psnr[0],
 \end{equation*}
 for some $g_{\ssiz}$. 
 Note this seems odd since the sample \txtSR appears in the null hypothesis to be tested.
@@ -1492,8 +1517,8 @@ a Studentized version of White's Reality Check statistic, which is rather like
 the corrected Bonferroni statistic computed in 
 \eqnref{fix_bonf_z}.  \cite{Hansen2003Asymptotic,Hansen:2005}
 Applying Hansen's correction to our problem is simple: compute \stvsr as in \eqnref{xi_transform}.
-Let $\tilde{\nstrat}$ be the number of elements of \stvsr greater than $c\psnr[0] - \sqrt{\wrapParens{2\log\log\ssiz}/\ssiz}$,
-where $c=\wrapParens{1+\wrapParens{\nstrat-1}\rho}^{-\halff}$.
+Let $\tilde{\nstrat}$ be the number of elements of \stvsr greater than $\eqscl\psnr[0] - \sqrt{\wrapParens{2\log\log\ssiz}/\ssiz}$,
+where $\eqscl=\wrapParens{1+\wrapParens{\nstrat-1}\rho}^{-\halff}$.
 If $\tilde{\nstrat}=0$ fail to reject.
 Otherwise compute the chi-bar-square statistic $\bar{x}^2$ as in \eqnref{chibstat}
 and reject if
@@ -1509,7 +1534,7 @@ compute \stvsr and $\tilde{\nstrat}$.
 If $\tilde{\nstrat}=0$ fail to reject.
 Otherwise reject at the $\typeI$ level if
 \begin{equation*}
-  \max_i \stvsr[i] - c\psnr[0] \ge \qnorm{1-\typeI/\tilde{\nstrat}}.
+  \max_i \stvsr[i] - \eqscl\psnr[0] \ge \frac{\qnorm{1-\typeI/\tilde{\nstrat}}}{\sqrt{\ssiz}}.
 \end{equation*}
 We will refer to this as ``Hansen's SPA,'' although it does not
 use the bootstrap procedure to estimate the standard error
@@ -1625,7 +1650,7 @@ bonferroni_corr_test <- function(ssrmax, ssravg, nstrat, nday, rho, psnr0=0) {
   
   # Statistic z1 (corrected for psnr0)
   # Derived from the transformation of the multivariate normal approximation.
-  z1 <- apart * ssrmax + bpart * (ssravg - psnr0)
+  z1 <- apart * (ssrmax - psnr0) + bpart * (ssravg - psnr0)
   
   pval <- nstrat * pnorm(z1, lower.tail=FALSE)
   return(min(1, pval))
@@ -1970,7 +1995,7 @@ alt_test <- function(nday,mu,nsim=100,rho=0,psnr0=0) {
 		bonf_pval <- nstrat * SharpeR::psr(ssrmax,df=nday-1,zeta=psnr0,ope=1,lower.tail=FALSE) 
 
 		# do the correction
-		corr_stat <- apart * ssrmax + bpart * ssravg
+		corr_stat <- apart * (ssrmax - psnr0) + bpart * (ssravg - psnr0)
 		corr_pval <- nstrat * pnorm(corr_stat,lower.tail=FALSE)
 
     # convert to 'xi'
@@ -3650,7 +3675,7 @@ The pairwise sample correlations range from
 \Sexpr{max(allrho)} with a median value of
 \Sexpr{medrho}.
 Plugging this value in as $\rho$, 
-we find the value $c$ such that the $z_1$ from \eqnref{fix_bonf_z}
+we find the value of \psnr[0] such that the $z_1$ from \eqnref{fix_bonf_z}
 is equal to 
 $\qnorm{\Sexpr{typeI/nstrat}}=\Sexpr{qnorm(typeI/nstrat)}$.
 This leads to the confidence interval 
@@ -3659,6 +3684,8 @@ $\left[\Sexpr{bonf_two}\,\moto{-\halff}, \infty\right)$.
 We use this estimate of $\rho$ to compute the chi-bar-square test.
 We invert the test to find the $\Sexpr{100 * (1-typeI)}\%$ upper confidence interval
 $\left[\Sexpr{os_cilo}\,\moto{-\halff}, \infty\right)$.
+These two intervals invert tests of the null of equality, and need not be valid
+under (\ref{hyp:ineq_test}).
 
 
 Finally we use the conditional estimation procedure, inverting
@@ -3736,6 +3763,27 @@ to estimate the pFDR for a given type I rate.  \cite{10.1111/1467-9868.00346}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \appendix%FOLDUP
+
+\section{AI Disclosure}
+
+We used Claude Opus 5.5 to check later revisions of this work, including:
+
+\begin{compactenum}
+\item Checking consistency of the math.
+\item Confirming the code matched the math.
+\end{compactenum}
+
+A number of changes followed from this:
+
+\begin{compactenum}
+\item The model identified a flaw in our claims about the correction for common correlation.
+This caused us to remove or soften a number of claims which would not hold up when some assets had negative \txtSNR.
+\item Similarly, the model flagged an error in our claimed use of Slepian's lemma under the correlation correction.
+\item The model also identified that we had reused a constant $c$ to mean different things in different subsections, which would have
+been confusing to a reader. We change the variable to clarify.
+\end{compactenum}
+
+All remaining errors are those of the human author.
 
 \section{Establishing \eqnref{apx_srdist_elliptical}.}
 

@@ -192,10 +192,20 @@ untag : ## advice on github untagging
 	@-echo "git tag --delete $(ARXIV_TAG)"
 	@-echo "git push origin :$(ARXIV_TAG)"
 
-tarfile : $(ARXIV_TAR)  ## make tar file to upload to arxiv? experimental
+tarfile : $(ARXIV_TAR)  ## make tar file to upload to arxiv
 
-$(ARXIV_TAR) : $(TEX_SOURCE) $(TEX_EXTRAS) $(R_DEPS) figure/ .git/gitHeadInfo.gin 
-	tar -czvf $@ $^
+# arxiv wants a flat archive: figures moved to the top level, the
+# 'figure/' prefix stripped from the tex, and gitHash hardcoded since
+# there is no .git directory over there.
+ARXIV_STAGE  = .arxiv_stage
+ARXIV_FIGS   = $(wildcard figure/*.pdf)
+
+$(ARXIV_TAR) : $(TEX_SOURCE) $(BBLS) $(TEX_EXTRAS) orcidlink.sty $(R_DEPS) $(ARXIV_FIGS)
+	mkdir -p $(ARXIV_STAGE)
+	perl -pe 's{\\gitHash\b}{$(GITHASH)}g; s{\{figure/}{\{}g;' < $< > $(ARXIV_STAGE)/$(TEX_SOURCE)
+	tar -czvf $@ --transform='s,^figure/,,' --transform='s,^$(ARXIV_STAGE)/,,' \
+		$(ARXIV_STAGE)/$(TEX_SOURCE) $(filter-out $<,$^)
+	rm -rf $(ARXIV_STAGE)
 
 #for vim modeline: (do not edit)
 # vim:ts=2:sw=2:tw=149:fdm=marker:fmr=FOLDUP,UNFOLD:cms=#%s:tags=tags;:syn=make:ft=make:ai:si:cin:nu:fo=croqt:cino=p0t0c5(0:
